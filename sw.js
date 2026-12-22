@@ -1,4 +1,4 @@
-const CACHE = "lnjpit-connect-v21";
+const CACHE = "lnjpit-connect-v22";
 const SHELL = [
   "./",
   "./index.html",
@@ -8,7 +8,9 @@ const SHELL = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./assets/lnjpit-crest.png",
-  "./assets/lnjpit-campus-hero.jpg"
+  "./assets/lnjpit-campus-hero.jpg",
+  "./assets/lnjpit-assistant.css",
+  "./assets/lnjpit-assistant.js"
 ];
 
 // Register notification click handler before loading FCM so the SDK cannot

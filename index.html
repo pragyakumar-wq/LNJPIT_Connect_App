@@ -5114,6 +5114,7 @@ body.auth-locked {
 }
 
   </style>
+  <link rel="stylesheet" href="./assets/lnjpit-assistant.css">
 </head>
 
 <body>
@@ -6753,11 +6754,17 @@ service cloud.firestore {
     loop();
     setInterval(loop, 1000);
 
+    // Expose live read-only timetable bridge for LNJPIT Assistant (zero duplicated data)
+    window.LNJPIT_TIMETABLE_API = {
+      BRANCHES, DAYS, SHORT_DAYS, SL,
+      cur, curGroup, nowInfo, fmt, matchesGroup, displayTitleForGroup, cls
+    };
+
     /* ---- PWA Service Worker & Install Prompt (Auto-Update & Stale Cache Bust) ---- */
     if ('caches' in window) {
       caches.keys().then(keys => {
         keys.forEach(k => {
-          if (k.startsWith('lnjpit-connect-') && k !== 'lnjpit-connect-v21') {
+          if (k.startsWith('lnjpit-connect-') && k !== 'lnjpit-connect-v22') {
             caches.delete(k).catch(() => {});
           }
         });
@@ -6770,7 +6777,7 @@ service cloud.firestore {
           regs.forEach(r => r.unregister().catch(() => {}));
         }).catch(() => {});
       } else if (location.protocol === 'https:') {
-        navigator.serviceWorker.register('./sw.js?v=21').then(reg => {
+        navigator.serviceWorker.register('./sw.js?v=22').then(reg => {
           try { reg.update(); } catch (e) {}
         }).catch(() => { });
       }
@@ -10474,6 +10481,51 @@ service cloud.firestore {
   })();
 </script>
 
+  <!-- LNJPIT Assistant — AI Timetable Chatbot -->
+  <button type="button" class="la-fab" id="laFabBtn" aria-label="Open LNJPIT Assistant" aria-controls="laChatWindow" aria-expanded="false">
+    <span class="la-fab-icon" aria-hidden="true">✨</span>
+    <span>LNJPIT AI</span>
+    <span class="la-fab-dot" aria-hidden="true"></span>
+  </button>
+
+  <section class="la-window" id="laChatWindow" role="dialog" aria-label="LNJPIT Assistant Timetable Chatbot" hidden>
+    <header class="la-header">
+      <div class="la-head-brand">
+        <img src="./assets/lnjpit-crest.png" alt="LNJPIT Logo" class="la-head-logo">
+        <div class="la-head-title-wrap">
+          <h2 class="la-head-title">LNJPIT Assistant <span class="la-ai-badge">AI</span></h2>
+          <div class="la-head-status"><span class="la-online-dot" aria-hidden="true"></span><span>Online · Live Timetable Sync</span></div>
+        </div>
+      </div>
+      <div class="la-head-actions">
+        <button type="button" class="la-icon-btn" id="laClearBtn" title="Clear chat" aria-label="Clear chat">🗑️</button>
+        <button type="button" class="la-icon-btn" id="laMinBtn" title="Minimize" aria-label="Minimize chat">—</button>
+        <button type="button" class="la-icon-btn" id="laCloseBtn" title="Close" aria-label="Close chat">✕</button>
+      </div>
+    </header>
+
+    <div class="la-context-bar">
+      <span class="la-context-pill" id="laContextBranch">Loading branch…</span>
+      <span class="la-context-meta" id="laContextRoom">Sem-1</span>
+    </div>
+
+    <div class="la-messages" id="laMessages" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+    <div class="la-suggestions" aria-label="Suggested timetable questions">
+      <button type="button" class="la-chip" data-prompt="Today's Timetable">📅 Today's Timetable</button>
+      <button type="button" class="la-chip" data-prompt="What is my next class?">⏭️ Next Class</button>
+      <button type="button" class="la-chip" data-prompt="Tomorrow's Schedule">📆 Tomorrow's Schedule</button>
+      <button type="button" class="la-chip" data-focus-input="1">🔍 Find a Subject</button>
+      <button type="button" class="la-chip" data-prompt="Show my complete weekly timetable">🗓️ Weekly Timetable</button>
+    </div>
+
+    <form class="la-input-wrap" id="laInputForm" autocomplete="off">
+      <input type="text" class="la-input" id="laInput" placeholder="Ask in English or Hinglish… (e.g. Aaj lab hai kya?)" aria-label="Ask LNJPIT Assistant">
+      <button type="submit" class="la-send-btn" id="laSendBtn" aria-label="Send message">➤</button>
+    </form>
+  </section>
+
+  <script src="./assets/lnjpit-assistant.js" defer></script>
 </body>
 
 </html>
