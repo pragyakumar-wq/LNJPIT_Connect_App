@@ -6757,7 +6757,7 @@ service cloud.firestore {
     if ('caches' in window) {
       caches.keys().then(keys => {
         keys.forEach(k => {
-          if (k.startsWith('lnjpit-connect-') && k !== 'lnjpit-connect-v13') {
+          if (k.startsWith('lnjpit-connect-') && k !== 'lnjpit-connect-v19') {
             caches.delete(k).catch(() => {});
           }
         });
@@ -6770,7 +6770,7 @@ service cloud.firestore {
           regs.forEach(r => r.unregister().catch(() => {}));
         }).catch(() => {});
       } else if (location.protocol === 'https:') {
-        navigator.serviceWorker.register('./sw.js?v=13').then(reg => {
+        navigator.serviceWorker.register('./sw.js?v=19').then(reg => {
           try { reg.update(); } catch (e) {}
         }).catch(() => { });
       }
@@ -6805,7 +6805,7 @@ service cloud.firestore {
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js";
     import { getMessaging, getToken, isSupported, onMessage } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-messaging.js";
-    import { getAuth, signInAnonymously, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
+    import { getAuth, setPersistence, browserLocalPersistence, signInAnonymously, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
     import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-functions.js";
     import { getFirestore, doc, setDoc, deleteDoc, collection, query, orderBy, limit, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js";
 
@@ -6847,6 +6847,7 @@ service cloud.firestore {
     const $ = id => document.getElementById(id);
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
+    const persistenceReady = setPersistence(auth, browserLocalPersistence).catch(() => {});
     const db = getFirestore(app);
     const functions = getFunctions(app, FUNCTIONS_REGION);
     const registerReminderDevice = httpsCallable(functions, "registerReminderDevice");
@@ -6905,7 +6906,15 @@ service cloud.firestore {
     }
 
     async function ensureAnonymousUser() {
+      await persistenceReady;
+      if (typeof auth.authStateReady === 'function') {
+        try { await auth.authStateReady(); } catch (e) {}
+      }
       if (auth.currentUser) return auth.currentUser;
+      // Never overwrite a persisted Google sign-in with anonymous auth
+      try {
+        if (localStorage.getItem('lnjpit_google_session_v1')) return null;
+      } catch (e) {}
       if (!authPromise) {
         authPromise = signInAnonymously(auth)
           .then(credential => credential.user)
@@ -6950,7 +6959,35 @@ service cloud.firestore {
       loginErrorBox.hidden = false;
     }
 
-    function applySignedInGmailUI(user) {
+    let authInitialCheckDone = false;
+
+    function readCachedGoogleSession() {
+      try {
+        const raw = localStorage.getItem('lnjpit_google_session_v1');
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && parsed.email ? parsed : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function writeCachedGoogleSession(user) {
+      try {
+        if (user && !user.isAnonymous && user.email) {
+          localStorage.setItem('lnjpit_google_session_v1', JSON.stringify({
+            uid: user.uid || '',
+            displayName: user.displayName || '',
+            email: user.email,
+            photoURL: user.photoURL || ''
+          }));
+        } else {
+          localStorage.removeItem('lnjpit_google_session_v1');
+        }
+      } catch (e) {}
+    }
+
+    function applySignedInGmailUI(user, { fromCache = false } = {}) {
       const isGoogleUser = Boolean(user && !user.isAnonymous && user.email);
       const topInitEl = $('topProfileInitials');
       if (isGoogleUser) {
@@ -6961,6 +6998,7 @@ service cloud.firestore {
           localStorage.setItem('lnjpit_user_email', user.email);
           sessionStorage.removeItem('lnjpit_guest_mode');
         } catch (e) {}
+        if (!fromCache) writeCachedGoogleSession(user);
         const homeWelcomeEl = $('homeWelcomeName');
         const profileNameEl = $('profileStudentName');
         const topNameEl = $('topProfileName');
@@ -6985,14 +7023,18 @@ service cloud.firestore {
         if (profileGmailEmail) profileGmailEmail.textContent = `● ${user.email}`;
         if (profileGmailLoginBtn) profileGmailLoginBtn.hidden = true;
         if (profileSignOutBtn) profileSignOutBtn.hidden = false;
-        setDoc(doc(db, 'users', user.uid), {
-          displayName: cleanName,
-          email: user.email,
-          photoURL: user.photoURL || '',
-          lastLoginAt: serverTimestamp()
-        }, { merge: true }).catch(() => {});
+        if (!fromCache && user.uid) {
+          setDoc(doc(db, 'users', user.uid), {
+            displayName: cleanName,
+            email: user.email,
+            photoURL: user.photoURL || '',
+            lastLoginAt: serverTimestamp()
+          }, { merge: true }).catch(() => {});
+        }
         if (typeof window.syncOverview === 'function') window.syncOverview();
       } else {
+        if (!authInitialCheckDone) return;
+        writeCachedGoogleSession(null);
         if (topInitEl) delete topInitEl.dataset.hasPhoto;
         if (profileGmailStatusWrap) profileGmailStatusWrap.hidden = true;
         if (profileGmailLoginBtn) profileGmailLoginBtn.hidden = false;
@@ -7004,13 +7046,21 @@ service cloud.firestore {
       }
     }
 
+    // Hydrate cached Gmail session immediately on refresh so login overlay never flashes
+    const cachedSession = readCachedGoogleSession();
+    if (cachedSession) {
+      applySignedInGmailUI(cachedSession, { fromCache: true });
+    }
+
     async function signInWithGoogle() {
       if (loginErrorBox) loginErrorBox.hidden = true;
       if (googleSignInBtn) googleSignInBtn.disabled = true;
       if (googleSignInBtnLabel) googleSignInBtnLabel.textContent = 'Opening Google Sign-In…';
       try {
+        await persistenceReady;
         const result = await signInWithPopup(auth, googleProvider);
         if (result?.user) {
+          authInitialCheckDone = true;
           applySignedInGmailUI(result.user);
           if (typeof toast === 'function') toast('✅ Signed In', `Welcome, ${result.user.displayName || result.user.email}!`);
         }
@@ -7039,6 +7089,8 @@ service cloud.firestore {
 
     async function signOutUser() {
       try {
+        authInitialCheckDone = true;
+        writeCachedGoogleSession(null);
         await signOut(auth);
         try {
           sessionStorage.removeItem('lnjpit_guest_mode');
@@ -7059,14 +7111,31 @@ service cloud.firestore {
     profileGmailLoginBtn?.addEventListener('click', showLoginOverlay);
     profileSignOutBtn?.addEventListener('click', signOutUser);
 
-    getRedirectResult(auth).then(res => {
-      if (res?.user) applySignedInGmailUI(res.user);
-    }).catch(err => {
-      if (err?.code) setLoginError(`Sign-in redirect failed: ${err.message}`);
-    });
+    (async () => {
+      await persistenceReady;
+      try {
+        const res = await getRedirectResult(auth);
+        if (res?.user) {
+          authInitialCheckDone = true;
+          applySignedInGmailUI(res.user);
+        }
+      } catch (err) {
+        if (err?.code) setLoginError(`Sign-in redirect failed: ${err.message}`);
+      }
+      if (typeof auth.authStateReady === 'function') {
+        try { await auth.authStateReady(); } catch (e) {}
+      }
+      authInitialCheckDone = true;
+      applySignedInGmailUI(auth.currentUser);
+    })();
 
     onAuthStateChanged(auth, user => {
-      applySignedInGmailUI(user);
+      if (user && !user.isAnonymous && user.email) {
+        authInitialCheckDone = true;
+        applySignedInGmailUI(user);
+      } else if (authInitialCheckDone) {
+        applySignedInGmailUI(user);
+      }
     });
 
     window.lnjpitAuth = { signInWithGoogle, signOutUser, openLoginPage: showLoginOverlay };
