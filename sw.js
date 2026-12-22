@@ -1,4 +1,4 @@
-const CACHE = "lnjpit-connect-v19";
+const CACHE = "lnjpit-connect-v21";
 const SHELL = [
   "./",
   "./index.html",
@@ -6,7 +6,9 @@ const SHELL = [
   "./manifest.webmanifest",
   "./firebase-messaging-sw.js",
   "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "./icons/icon-512.png",
+  "./assets/lnjpit-crest.png",
+  "./assets/lnjpit-campus-hero.jpg"
 ];
 
 // Register notification click handler before loading FCM so the SDK cannot

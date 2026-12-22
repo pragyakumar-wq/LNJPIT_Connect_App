@@ -2,24 +2,71 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /reminderDevices/{deviceId} {
-      allow read, write: if true;
+    function isSignedIn() {
+      return request.auth != null;
     }
+
+    function isGmailUser() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Per-student Gmail profile, branch, group & preferences
+    match /users/{userId} {
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Student-scoped attendance summary profile
+    match /studentAttendanceProfiles/{profileId} {
+      allow read: if isSignedIn() && (
+        profileId == request.auth.uid ||
+        (resource != null && resource.data.ownerUid == request.auth.uid)
+      );
+      allow create, update: if isSignedIn() && (
+        profileId == request.auth.uid ||
+        request.resource.data.ownerUid == request.auth.uid
+      );
+      allow delete: if isSignedIn() && (
+        profileId == request.auth.uid ||
+        (resource != null && resource.data.ownerUid == request.auth.uid)
+      );
+    }
+
+    // Student-scoped individual attendance records
+    match /attendanceRecords/{recordId} {
+      allow read: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        resource.data.studentKey == request.auth.uid
+      );
+      allow create: if isSignedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // Push notification device tokens scoped to owner
+    match /reminderDevices/{deviceId} {
+      allow read, write: if isSignedIn() && (
+        deviceId == request.auth.uid ||
+        (resource != null && resource.data.uid == request.auth.uid) ||
+        (request.resource != null && request.resource.data.uid == request.auth.uid)
+      );
+    }
+
+    // Campus notices: public read, Gmail-authenticated write
     match /notices/{noticeId} {
       allow read: if true;
-      allow write: if true;
+      allow write: if isGmailUser();
     }
+
+    // Lost & Found and Community: public read, authenticated write, owner delete
     match /lostFoundItems/{itemId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow create, update: if isSignedIn();
+      allow delete: if isSignedIn() && (resource.data.ownerUid == null || resource.data.ownerUid == request.auth.uid);
     }
+
     match /communityPosts/{postId} {
-      allow read, write: if true;
-    }
-    match /attendanceRecords/{recordId} {
-      allow read, write: if true;
-    }
-    match /studentAttendanceProfiles/{profileId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow create, update: if isSignedIn();
+      allow delete: if isSignedIn() && (resource.data.ownerUid == null || resource.data.ownerUid == request.auth.uid);
     }
   }
 }
