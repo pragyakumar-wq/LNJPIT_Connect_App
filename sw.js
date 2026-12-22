@@ -1,4 +1,4 @@
-const CACHE = "lnjpit-connect-v13";
+const CACHE = "lnjpit-connect-v17";
 const SHELL = [
   "./",
   "./index.html",

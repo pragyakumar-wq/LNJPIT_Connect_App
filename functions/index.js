@@ -19,7 +19,10 @@ const VALID_GROUPS = new Set(["all", "G1", "G2"]);
 
 // Mirrors the public timetable in index.html. Times are minutes after
 // midnight in Asia/Kolkata (IST). Keep the two files in sync when the timetable changes.
-const SLOT = {a: [600, 720], b: [720, 780], c: [840, 900], d: [900, 960], e: [960, 1020], x: [600, 780]};
+const SLOT = {
+  s1: [600, 660], s2: [660, 720], s3: [720, 780], m23: [660, 780],
+  s4: [840, 900], s5: [900, 960], s6: [960, 1020], a56: [900, 1020]
+};
 const parseDay = encoded => encoded.split("|").map(part => {
   const divider = part.indexOf(":");
   const slot = part.slice(0, divider);
@@ -29,8 +32,7 @@ const parseDay = encoded => encoded.split("|").map(part => {
 
 const BRANCH_NAMES = [
   "Electrical and Electronics Engineering",
-  "Computer Science & Engineering (Section-A)",
-  "Computer Science & Engineering (Section-B)",
+  "Computer Science & Engineering (Section-A & B)",
   "Civil Engineering",
   "Mechanical Engineering",
   "Mathematics & Computing",
@@ -39,60 +41,52 @@ const BRANCH_NAMES = [
 
 const SCHEDULE = [
   [
-    "a:PPS Lab (G2) / CS Lab (G1)|b:Remedial class (CS)|c:Math-I|d:BE|e:Physics",
-    "a:Physics Lab (G1) / Sports-Yoga-NCC-NSS (G2)|b:Remedial class (Physics)|c:Math-I|d:IAI|e:Mentor-Mentee",
-    "a:BE Lab (G1) / Physics Lab (G2)|b:Remedial class (BE)|c:Communication Skills|d:Physics|e:Library",
-    "a:BE Lab (G2)|b:Remedial class (IAI)|c:Math-I|d:BE|e:Communication Skills",
-    "a:CS Lab (G2) / Sports-Yoga-NCC-NSS (G1)|b:Foreign Language|c:IAI|d:BE|e:Foreign Language",
-    "a:PPS Lab (G1)|b:Remedial class (Math)|c:IAI|d:Physics|e:Communication Skills"
+    "s1:Physics|s2:BE|s3:Math-I|s4:Math-I|s5:BE|s6:Physics",
+    "s1:Math-I|s2:IAI|s3:Mentor-Mentee|s4:Math-I|s5:IAI|s6:Mentor-Mentee",
+    "s1:Communication Skills|s2:Physics|s3:Library|s4:Physics|a56:PPS Lab",
+    "s1:Math-I|s2:BE|s3:Communication Skills|s4:Math-I|s5:BE|s6:Communication Skills",
+    "s1:IAI|s2:BE|s3:Foreign Language|s4:IAI|a56:BE Lab",
+    "s1:IAI|s2:Physics|s3:Communication Skills|s4:IAI|s5:Physics|s6:Communication Skills"
   ],
   [
-    "a:Physics Lab (G1)|b:EIC|c:Math-I|d:Physics|e:IAI",
-    "a:PPS Lab (G2)|b:Library|c:CFET|d:Physics|e:Foreign Language",
-    "a:PPS Lab (G1)|b:EIC|c:Math-I|d:CFET|e:IAI",
-    "a:Physics Lab (G2)|b:Remedial class (Math)|c:Math-I|d:BEEE|e:IAI",
-    "a:BEE Lab (G2)|b:Mentor-Mentee|c:BEEE|d:Physics|e:UHV",
-    "a:BEE Lab (G1)|b:EIC|c:CFET|d:UHV|e:BEEE"
+    "s1:Math-I|s2:Physics|s3:IAI|s4:Math-I|s5:Physics|s6:IAI",
+    "s1:CFET|s2:Physics|s3:Foreign Language|s4:CFET|a56:BEEE Lab",
+    "s1:Math-I|s2:CFET|s3:IAI|s4:Math-I|s5:CFET|s6:IAI",
+    "s1:Math-I|s2:BEEE|s3:IAI|s4:Math-I|s5:BEEE|s6:IAI",
+    "s1:BEEE|s2:Physics|s3:UHV|s4:BEEE|s5:Physics|s6:UHV",
+    "s1:CFET|s2:UHV|s3:BEEE|s4:CFET|a56:PPS Lab"
   ],
   [
-    "a:BEE Lab (G1)|b:Library|c:CFET|d:Physics|e:UHV",
-    "a:BEE Lab (G2)|b:EIC|c:BEEE|d:IAI|e:Math-I",
-    "a:Sports|b:Remedial class (Math)|c:Physics|d:BEEE|e:CFET",
-    "a:PPS Lab (G2)|b:EIC|c:Physics|d:IAI|e:Math-I",
-    "a:PPS Lab (G1)|b:EIC|c:CFET|d:IAI|e:Foreign Language",
-    "a:Physics Lab (G1 & G2)|b:Mentor-Mentee|c:BEEE|d:Math-I|e:UHV"
+    "s1:IAI|s2:Chemistry|s3:Communication Skills|s4:IAI|s5:Chemistry|s6:Communication Skills",
+    "s1:Chemistry|s2:Math-I|s3:Math-I|s4:Chemistry|s5:Math-I|s6:Library",
+    "s1:EGD|m23:Chemistry Lab|s4:EGD|s5:Math-I|s6:Mentor-Mentee",
+    "s1:IAI|s2:Chemistry|s3:Foreign Language|s4:IAI|a56:PPS Lab",
+    "s1:Communication Skills|s2:Math-I|s3:EGD|s4:Communication Skills|s5:Math-I|s6:EGD",
+    "s1:Communication Skills|s2:IAI|s3:Library|s4:Communication Skills|s5:IAI|s6:Chemistry"
   ],
   [
-    "a:Chemistry Lab (G1)|b:Remedial class (Chemistry)|c:IAI|d:Chemistry|e:Communication Skills",
-    "a:Chemistry Lab (G2) / PPS Lab (G1)|b:Remedial class (Math)|c:Chemistry|d:Math-I|e:Library",
-    "x:EGD Lab (G2)|c:EGD|d:Math-I|e:Mentor-Mentee",
-    "x:EGD Lab (G1)|a:CS Lab (G2)|b:Mentor-Mentee (G2)|c:IAI|d:Chemistry|e:Foreign Language",
-    "a:PPS Lab (G2) / Sports-Yoga-NCC-NSS (G1)|b:Remedial class (English)|c:Communication Skills|d:Math-I|e:EGD",
-    "a:CS Lab (G1) / Sports-Yoga-NCC-NSS (G2)|b:Remedial class (IAI)|c:Communication Skills|d:IAI|e:Library"
+    "s1:Communication Skills|s2:EGD|s3:IAI|s4:Communication Skills|s5:EGD|s6:IAI",
+    "s1:Communication Skills|m23:Chemistry Lab|s4:Math-I|a56:PPS Lab",
+    "s1:IAI|s2:EGD|s3:Chemistry|s4:IAI|s5:EGD|s6:Chemistry",
+    "s1:Communication Skills|s2:IAI|s3:Math-I|s4:Communication Skills|s5:IAI|s6:Mentor-Mentee",
+    "s1:Chemistry|s2:Math-I|s3:Foreign Language|s4:Chemistry|s5:Math-I|s6:Foreign Language",
+    "s1:Chemistry|s2:Math-I|s3:Library|s4:Chemistry|s5:Math-I|s6:Library"
   ],
   [
-    "x:EGD Lab (G2)|c:Communication Skills|d:EGD|e:IAI",
-    "a:CS Lab (G1)|b:Remedial class (IAI)|c:Communication Skills|d:Math-I|e:Library",
-    "a:CS Lab (G2) / PPS Lab (G1)|b:Remedial class (English)|c:IAI|d:EGD|e:Chemistry",
-    "a:Chemistry Lab (G1) / PPS Lab (G2)|b:Remedial class (Chemistry)|c:Communication Skills|d:IAI|e:Mentor-Mentee",
-    "x:EGD Lab (G1)|a:Chemistry Lab (G2)|b:Remedial class (Math)|c:Math-I|d:Chemistry|e:Foreign Language",
-    "x:Sports-Yoga-NCC-NSS|c:Chemistry|d:Math-I|e:Library"
+    "s1:IAI|s2:CFET|s3:Foreign Language|s4:IAI|a56:PPS Lab",
+    "s1:Physics|s2:IAI|s3:Math-I|s4:Physics|s5:Math-I|s6:IAI",
+    "s1:BEEE|s2:UHV|s3:Math-I|s4:BEEE|a56:BEEE Lab",
+    "s1:IAI|s2:CFET|s3:Physics|s4:IAI|s5:CFET|s6:Physics",
+    "s1:Math-I|s2:BEEE|s3:Physics|s4:BEEE|s5:Math-I|s6:Physics",
+    "s1:BEEE|s2:CFET|s3:UHV|s4:UHV|s5:CFET|s6:BEEE"
   ],
   [
-    "a:PPS Lab (G1)|b:EIC|c:IAI|d:CFET|e:Foreign Language",
-    "a:BEE Lab (G1)|b:Mentor-Mentee|c:Physics|d:Math-I|e:IAI",
-    "a:Library|b:EIC|c:BEEE|d:Math-I|e:UHV",
-    "a:BEE Lab (G2)|b:EIC|c:IAI|d:CFET|e:Physics",
-    "a:Physics Lab (G1 & G2)|b:Library|c:BEEE|d:Math-I|e:Physics",
-    "a:PPS Lab (G2)|b:Remedial class (Math)|c:UHV|d:CFET|e:BEEE"
-  ],
-  [
-    "x:PPS Lab (G1)|c:EGD|d:Math-I|e:Chemistry",
-    "a:CS Lab (G1)|b:Remedial class (IAI)|c:EGD|d:Communication Skills|e:IAI",
-    "a:Chemistry Lab (G1) / EGD Lab (G2)|b:Remedial class (Math)|c:Communication Skills|d:Math-I|e:IAI",
-    "a:PPS Lab (G2)|b:Remedial class (Chemistry)|c:Chemistry|d:Communication Skills|e:Library",
-    "x:EGD Lab (G1)|a:CS Lab (G2)|b:Remedial class (English)|c:Chemistry|d:IAI|e:Library",
-    "x:Chemistry (G1) / Sports-Yoga-NCC-NSS|c:Foreign Language|d:Math-I|e:Mentor-Mentee"
+    "s1:Chemistry|s2:EGD|s3:Math-I|s4:Math-I|s5:EGD|s6:Chemistry",
+    "s1:EGD|s2:Communication Skills|s3:IAI|s4:EGD|s5:Communication Skills|s6:IAI",
+    "s1:Communication Skills|s2:Math-I|s3:IAI|s4:Communication Skills|s5:Math-I|s6:IAI",
+    "s1:Chemistry|s2:Communication Skills|s3:Library|s4:Chemistry|s5:Communication Skills|s6:Library",
+    "s1:Chemistry|s2:IAI|s3:Math-I|s4:Math-I|a56:PPS Lab",
+    "s1:Foreign Language|m23:Chemistry Lab|s4:Foreign Language|s5:Chemistry|s6:Mentor-Mentee"
   ]
 ].map(branch => branch.map(parseDay));
 

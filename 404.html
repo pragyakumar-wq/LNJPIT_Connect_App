@@ -3,28 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Page Not Found • LNJPIT Timetable</title>
-  <meta name="theme-color" content="#1e40af">
+  <title>Page Not Found • LNJPIT Connect</title>
+  <meta name="theme-color" content="#059669">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #f1f5f9;
+      --bg: #f4f7f5;
+      --bg-glow: radial-gradient(760px 360px at 50% -100px, rgba(16, 185, 129, 0.14), transparent 70%);
       --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --border: #e2e8f0;
+      --text: #0f1a15;
+      --muted: #5d7368;
+      --primary: #059669;
+      --primary-hover: #047857;
+      --primary-soft: rgba(5, 150, 105, 0.12);
+      --border: #dce6e0;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #0b1120;
-        --card: #1e293b;
-        --text: #f8fafc;
-        --muted: #94a3b8;
-        --primary: #3b82f6;
-        --primary-hover: #2563eb;
-        --border: #334155;
+        --bg: #0b0e11;
+        --bg-glow: radial-gradient(760px 360px at 50% -100px, rgba(16, 185, 129, 0.16), transparent 70%);
+        --card: #13181d;
+        --text: #f1f5f3;
+        --muted: #82968c;
+        --primary: #10b981;
+        --primary-hover: #059669;
+        --primary-soft: rgba(16, 185, 129, 0.15);
+        --border: rgba(148, 178, 164, 0.16);
       }
     }
     * { box-sizing: border-box; }
@@ -34,43 +41,48 @@
       display: grid;
       place-items: center;
       padding: 20px;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg);
+      background-image: var(--bg-glow);
       color: var(--text);
     }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 20px;
+      border-radius: 24px;
       padding: 36px 28px;
       max-width: 440px;
       width: 100%;
       text-align: center;
-      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.12);
+      box-shadow: 0 20px 44px -16px rgba(0, 0, 0, 0.18);
     }
     .badge {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 64px;
-      height: 64px;
-      border-radius: 16px;
-      background: rgba(37, 99, 235, 0.12);
+      width: 68px;
+      height: 68px;
+      border-radius: 18px;
+      background: var(--primary-soft);
       color: var(--primary);
+      font-family: 'Space Grotesk', sans-serif;
       font-size: 28px;
-      font-weight: 800;
-      margin-bottom: 16px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin-bottom: 18px;
     }
     h1 {
       margin: 0 0 8px;
-      font-size: 1.5rem;
-      font-weight: 800;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
     }
     p {
       margin: 0 0 24px;
       color: var(--muted);
       line-height: 1.55;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
     }
     a.btn {
       display: inline-flex;
@@ -79,15 +91,16 @@
       gap: 8px;
       width: 100%;
       padding: 13px 20px;
-      border-radius: 12px;
-      background: var(--primary);
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--primary) 0%, #10b981 100%);
       color: #ffffff;
       font-weight: 700;
       text-decoration: none;
-      transition: background 0.15s ease, transform 0.15s ease;
+      box-shadow: 0 10px 22px -6px rgba(16, 185, 129, 0.38);
+      transition: filter 0.15s ease, transform 0.15s ease;
     }
     a.btn:hover {
-      background: var(--primary-hover);
+      filter: brightness(1.06);
       transform: translateY(-1px);
     }
   </style>
@@ -96,8 +109,8 @@
   <main class="card">
     <div class="badge">404</div>
     <h1>Page Not Found</h1>
-    <p>Looks like this classroom or link doesn't exist. Head back to the LNJPIT 1st Semester Timetable to check your live schedule.</p>
-    <a class="btn" href="./">← Back to Timetable</a>
+    <p>Looks like this classroom or link doesn't exist. Head back to LNJPIT Connect to check your live schedule and campus updates.</p>
+    <a class="btn" href="./">← Back to LNJPIT Connect</a>
   </main>
 </body>
 </html>
