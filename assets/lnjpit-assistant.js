@@ -643,7 +643,7 @@
       const branchLabel = b ? `**${b.name}** (${b.room})` : 'your branch';
       appendMessage(
         'bot',
-        `Hi! I'm **LNJPIT Assistant** for ${branchLabel}. Ask me about your timetable or **1st Sem (Group-A) syllabus** in English or Hinglish — like *"What is my next class?"*, *"Sem-1 syllabus"*, *"100105 Unit 2"*, or *"PPS Lab experiments"*.`
+        `Hi! I'm **LNJPIT Assistant** for ${branchLabel}. Ask me about your timetable, **1st Sem (Group-A) syllabus**, or **LNJPIT & BEU notices** — like *"Next class?"*, *"Sem-1 syllabus"*, *"Latest BEU notices"*, or *"LNJPIT notice dikhao"*.`
       );
     }
 
@@ -654,6 +654,10 @@
       if (global.LNJPIT_SYLLABUS_KB && typeof global.LNJPIT_SYLLABUS_KB.getContextForGemini === 'function') {
         const sylCtx = global.LNJPIT_SYLLABUS_KB.getContextForGemini(userQuery);
         if (sylCtx) parts.push(sylCtx);
+      }
+      if (global.LNJPIT_OFFICIAL_NOTICES && typeof global.LNJPIT_OFFICIAL_NOTICES.getContextForGemini === 'function') {
+        const noticeCtx = global.LNJPIT_OFFICIAL_NOTICES.getContextForGemini(userQuery);
+        if (noticeCtx) parts.push(noticeCtx);
       }
       return parts.join('\n\n');
     }
@@ -686,11 +690,20 @@
               if (data && data.text) reply = { text: data.text, html: data.html || '' };
             }
           } catch (netErr) {
-            // Gracefully fall back to local timetable/syllabus engine
+            // Gracefully fall back to local timetable/syllabus/notice engine
           }
         }
 
-        // Check Sem-1 Syllabus Knowledge Base first for syllabus/unit/lab/book queries
+        // Check Official LNJPIT & BEU Notices first for notice/circular queries
+        if (!reply && global.LNJPIT_OFFICIAL_NOTICES && typeof global.LNJPIT_OFFICIAL_NOTICES.answerNoticeQuery === 'function') {
+          const noticeMatch = global.LNJPIT_OFFICIAL_NOTICES.answerNoticeQuery(clean);
+          if (noticeMatch) {
+            await new Promise(r => setTimeout(r, 160));
+            reply = noticeMatch;
+          }
+        }
+
+        // Check Sem-1 Syllabus Knowledge Base for syllabus/unit/lab/book queries
         let syllabusFallback = null;
         if (!reply && global.LNJPIT_SYLLABUS_KB && typeof global.LNJPIT_SYLLABUS_KB.answerSyllabusQuery === 'function') {
           const sylMatch = global.LNJPIT_SYLLABUS_KB.answerSyllabusQuery(clean);

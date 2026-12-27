@@ -248,9 +248,107 @@
     }
   ];
 
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function answerNoticeQuery(query) {
+    const clean = String(query || '').trim();
+    if (!clean) return null;
+    const qNorm = clean.toLowerCase().replace(/[^a-z0-9\s\-]/g, ' ').replace(/\s+/g, ' ').trim();
+
+    const hasNoticeIntent = /\b(notice|notices|announcement|announcements|circular|circulars|notification|notifications|beu|umang|ptm|parents teacher|merit list|anti[\s\-]?ragging|midsem|mid[\s\-]?sem|registration form|academic schedule|practical exam)\b/i.test(qNorm);
+    if (!hasNoticeIntent) return null;
+
+    if (/\b(timetable|time table|next class|weekly|unit\s*[1-5]|syllabus|course outcome|le[\-\s]?\d+|10010\d|10011\dp?)\b/i.test(qNorm) && !/\b(notice|notices|beu|circular|notification)\b/i.test(qNorm)) {
+      return null;
+    }
+
+    let pool = OFFICIAL_NOTICES.slice();
+    let heading = 'Latest Official Notices (LNJPIT & BEU)';
+
+    const wantsBeu = /\b(beu|bihar engineering university|university)\b/i.test(qNorm);
+    const wantsLnjpit = /\b(lnjpit|college|campus|chapra|chhapra)\b/i.test(qNorm);
+    if (wantsBeu && !wantsLnjpit) {
+      pool = pool.filter(item => item.source === 'BEU');
+      heading = 'Latest BEU Patna Official Notices';
+    } else if (wantsLnjpit && !wantsBeu) {
+      pool = pool.filter(item => item.source === 'LNJPIT');
+      heading = 'Latest LNJPIT Chapra Official Notices';
+    }
+
+    if (/\b(exam|exams|midsem|mid[\s\-]?sem|practical|programme|schedule|form filling)\b/i.test(qNorm)) {
+      const examHits = pool.filter(item => item.category === 'Exam' || /exam|midsem|practical|schedule/i.test(item.title));
+      if (examHits.length) {
+        pool = examHits;
+        heading = wantsBeu ? 'BEU Exam & Schedule Notices' : (wantsLnjpit ? 'LNJPIT Exam Notices' : 'Latest Exam & Schedule Notices');
+      }
+    } else if (/\b(academic|registration|merit|topper)\b/i.test(qNorm)) {
+      const acadHits = pool.filter(item => item.category === 'Academic' || /registration|merit|schedule/i.test(item.title));
+      if (acadHits.length) pool = acadHits;
+    }
+
+    const specificKw = ['umang', 'parents teacher', 'ptm', 'ragging', 'merit', 'registration', 'midsem', '1st', '3rd', '4th', '5th', '6th'];
+    for (const kw of specificKw) {
+      if (qNorm.includes(kw)) {
+        const kwHits = pool.filter(item => `${item.title} ${item.body}`.toLowerCase().includes(kw === 'ptm' ? 'parents teacher' : kw));
+        if (kwHits.length) {
+          pool = kwHits;
+          break;
+        }
+      }
+    }
+
+    const shown = pool.slice(0, 6);
+    if (!shown.length) return null;
+
+    const cardsHtml = shown.map(item => `
+      <a class="la-class-card" href="${escHtml(item.url)}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;color:inherit;padding:8px 10px;">
+        <div class="la-class-top">
+          <span class="la-time">${escHtml(item.dateLabel)}</span>
+          <span class="la-badge ${item.source === 'BEU' ? 'lecture' : 'lab'}">${escHtml(item.source)} · ${escHtml(item.category)}</span>
+        </div>
+        <div class="la-sub">${escHtml(item.title)} ↗</div>
+        <div class="la-meta">${escHtml(item.body)}</div>
+      </a>
+    `).join('');
+
+    return {
+      intent: 'official_notices',
+      text: `**${heading}** (${shown.length} of ${pool.length} shown):`,
+      html: `
+        <div class="la-cards">${cardsHtml}</div>
+        <div class="la-meta" style="margin-top:6px;">
+          💡 Tap any card to open the official portal, or ask <em>"BEU notices"</em>, <em>"LNJPIT notices"</em>, or <em>"1st sem exam notice"</em>.
+        </div>
+      `
+    };
+  }
+
+  function getContextForGemini(query) {
+    const qNorm = String(query || '').toLowerCase();
+    let list = OFFICIAL_NOTICES;
+    if (/\bbeu\b/.test(qNorm) && !/\blnjpit\b/.test(qNorm)) {
+      list = OFFICIAL_NOTICES.filter(item => item.source === 'BEU');
+    } else if (/\blnjpit\b/.test(qNorm) && !/\bbeu\b/.test(qNorm)) {
+      list = OFFICIAL_NOTICES.filter(item => item.source === 'LNJPIT');
+    }
+    const lines = list.slice(0, 10).map(item =>
+      `- [${item.dateLabel}] (${item.source} · ${item.category}) ${item.title}`
+    );
+    return `Official LNJPIT Chapra & BEU Patna Notices:\n${lines.join('\n')}`;
+  }
+
   global.LNJPIT_OFFICIAL_NOTICES = {
     lnjpitUrl: LNJPIT_URL,
     beuUrl: BEU_URL,
-    items: OFFICIAL_NOTICES
+    items: OFFICIAL_NOTICES,
+    answerNoticeQuery,
+    getContextForGemini
   };
 })(window);

@@ -7137,7 +7137,7 @@ service cloud.firestore {
           regs.forEach(r => r.unregister().catch(() => {}));
         }).catch(() => {});
       } else if (location.protocol === 'https:') {
-        navigator.serviceWorker.register('./sw.js?v=28').then(reg => {
+        navigator.serviceWorker.register('./sw.js?v=29').then(reg => {
           try { reg.update(); } catch (e) {}
         }).catch(() => { });
       }
@@ -7228,7 +7228,7 @@ service cloud.firestore {
       geminiModel = getGenerativeModel(ai, {
         model: "gemini-2.5-flash",
         systemInstruction:
-          "You are LNJPIT Assistant for Lok Nayak Jai Prakash Institute of Technology (LNJPIT), Chapra students. Reply helpfully and concisely in English or Hinglish matching the user's language. Use the provided live timetable and official 1st Semester (Group-A 2026-2030 & Group-B Revised 100105) syllabus context when answering timetable, syllabus, lab experiment, or exam-prep questions, and never invent college classes, rooms, course codes, or timings not present in the context."
+          "You are LNJPIT Assistant for Lok Nayak Jai Prakash Institute of Technology (LNJPIT), Chapra students. Reply helpfully and concisely in English or Hinglish matching the user's language. Use the provided live timetable, official 1st Semester (Group-A 2026-2030 & Group-B Revised 100105) syllabus, and official LNJPIT Chapra & BEU Patna notices context when answering timetable, syllabus, notice, lab experiment, or exam-prep questions, and never invent college classes, rooms, course codes, notices, or timings not present in the context."
       });
     } catch (aiInitErr) {
       console.warn("[LNJPIT AI] Firebase AI Logic init skipped:", aiInitErr);
@@ -10991,6 +10991,7 @@ service cloud.firestore {
       <button type="button" class="la-chip" data-prompt="Today's Timetable">📅 Today's Timetable</button>
       <button type="button" class="la-chip" data-prompt="What is my next class?">⏭️ Next Class</button>
       <button type="button" class="la-chip" data-prompt="Sem-1 Group-A Syllabus">📚 Sem-1 Syllabus</button>
+      <button type="button" class="la-chip" data-prompt="Latest LNJPIT and BEU notices">🔔 Latest Notices</button>
       <button type="button" class="la-chip" data-prompt="Tomorrow's Schedule">📆 Tomorrow's Schedule</button>
       <button type="button" class="la-chip" data-focus-input="1">🔍 Find a Subject</button>
       <button type="button" class="la-chip" data-prompt="Show my complete weekly timetable">🗓️ Weekly Timetable</button>
