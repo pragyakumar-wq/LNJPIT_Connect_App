@@ -1,4 +1,4 @@
-const CACHE = "lnjpit-connect-v25";
+const CACHE = "lnjpit-connect-v28";
 const SHELL = [
   "./",
   "./index.html",
@@ -10,6 +10,8 @@ const SHELL = [
   "./assets/lnjpit-crest.png",
   "./assets/lnjpit-campus-hero.jpg",
   "./assets/lnjpit-assistant.css",
+  "./assets/official-notices.js",
+  "./assets/sem1-syllabus-kb.js",
   "./assets/lnjpit-assistant.js"
 ];
 

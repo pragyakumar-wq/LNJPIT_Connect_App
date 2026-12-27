@@ -583,7 +583,27 @@
     }
 
     function formatInlineBold(text) {
-      return escHtml(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      return escHtml(text)
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+    }
+
+    function buildTimetableContextForAI() {
+      const api = getApi();
+      if (!api || typeof api.cur !== 'function') return '';
+      const b = api.cur();
+      if (!b) return '';
+      const grp = typeof api.curGroup === 'function' ? api.curGroup() : 'all';
+      const fmt = api.fmt || (m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`);
+      const DAYS = api.DAYS || ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const lines = [`Branch: ${b.name}`, `Room: ${b.room || 'N/A'}`, `Group: ${grp || 'all'}`];
+      DAYS.slice(0, 6).forEach((dayName, idx) => {
+        const slots = getDayList(api, b, idx, grp);
+        if (slots.length) {
+          lines.push(`${dayName}: ${slots.map(s => `${fmt(s.s)}-${fmt(s.e)} ${s.displayTitle}`).join(', ')}`);
+        }
+      });
+      return lines.join('\n');
     }
 
     function appendMessage(role, text, extraHtml = '') {
@@ -623,8 +643,19 @@
       const branchLabel = b ? `**${b.name}** (${b.room})` : 'your branch';
       appendMessage(
         'bot',
-        `Hi! I'm **LNJPIT Assistant** for ${branchLabel}. Ask me in English or Hinglish — like *"What is my next class?"*, *"Aaj lab hai kya?"*, or *"Physics kab hai?"*.`
+        `Hi! I'm **LNJPIT Assistant** for ${branchLabel}. Ask me about your timetable or **1st Sem (Group-A) syllabus** in English or Hinglish — like *"What is my next class?"*, *"Sem-1 syllabus"*, *"100105 Unit 2"*, or *"PPS Lab experiments"*.`
       );
+    }
+
+    function buildCombinedAIContext(userQuery) {
+      const parts = [];
+      const ttCtx = buildTimetableContextForAI();
+      if (ttCtx) parts.push(ttCtx);
+      if (global.LNJPIT_SYLLABUS_KB && typeof global.LNJPIT_SYLLABUS_KB.getContextForGemini === 'function') {
+        const sylCtx = global.LNJPIT_SYLLABUS_KB.getContextForGemini(userQuery);
+        if (sylCtx) parts.push(sylCtx);
+      }
+      return parts.join('\n\n');
     }
 
     async function handleUserQuery(text) {
@@ -655,13 +686,52 @@
               if (data && data.text) reply = { text: data.text, html: data.html || '' };
             }
           } catch (netErr) {
-            // Gracefully fall back to local timetable engine
+            // Gracefully fall back to local timetable/syllabus engine
+          }
+        }
+
+        // Check Sem-1 Syllabus Knowledge Base first for syllabus/unit/lab/book queries
+        let syllabusFallback = null;
+        if (!reply && global.LNJPIT_SYLLABUS_KB && typeof global.LNJPIT_SYLLABUS_KB.answerSyllabusQuery === 'function') {
+          const sylMatch = global.LNJPIT_SYLLABUS_KB.answerSyllabusQuery(clean);
+          if (sylMatch) {
+            if (sylMatch.intent === 'syllabus_conceptual') {
+              syllabusFallback = sylMatch.localFallbackReply || null;
+              if (typeof global.askLNJPITGemini === 'function') {
+                try {
+                  const aiText = await global.askLNJPITGemini(clean, buildCombinedAIContext(clean));
+                  if (aiText && aiText.trim()) {
+                    reply = { intent: 'gemini_syllabus_ai', text: aiText.trim(), html: '' };
+                  }
+                } catch (aiErr) {
+                  console.warn('[LNJPIT Assistant] Gemini syllabus answer unavailable, using local card:', aiErr);
+                }
+              }
+              if (!reply && syllabusFallback) {
+                reply = syllabusFallback;
+              }
+            } else {
+              await new Promise(r => setTimeout(r, 180));
+              reply = sylMatch;
+            }
           }
         }
 
         if (!reply) {
           await new Promise(r => setTimeout(r, 240));
           reply = answerTimetableQuery(clean);
+        }
+
+        // Use Firebase AI Logic (Gemini 2.5 Flash) when local timetable engine falls back
+        if (reply && reply.intent === 'fallback' && typeof global.askLNJPITGemini === 'function') {
+          try {
+            const aiText = await global.askLNJPITGemini(clean, buildCombinedAIContext(clean));
+            if (aiText && aiText.trim()) {
+              reply = { intent: 'gemini_ai', text: aiText.trim(), html: '' };
+            }
+          } catch (aiErr) {
+            console.warn('[LNJPIT Assistant] Gemini fallback unavailable:', aiErr);
+          }
         }
 
         removeTyping();

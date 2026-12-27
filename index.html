@@ -5920,9 +5920,13 @@ body.auth-locked {
     </section>
 
     <section class="page-view" data-page="notices">
-      <div class="screen-title"><span class="screen-icon">🔔</span><div><h2>Notices</h2><p>Latest updates &amp; important alerts</p></div></div>
-      <div class="notes-search"><span>⌕</span><input type="search" id="noticeSearch" placeholder="Search notices..." aria-label="Search notices"></div>
-      <div class="note-filters" role="group" aria-label="Filter notices"><button class="notice-filter active" type="button" data-notice-filter="all">All</button><button class="notice-filter" type="button" data-notice-filter="Academic">Academic</button><button class="notice-filter" type="button" data-notice-filter="Exam">Exam</button><button class="notice-filter" type="button" data-notice-filter="General">General</button><button class="notice-filter" type="button" data-notice-filter="Hostel">Hostel</button></div>
+      <div class="screen-title"><span class="screen-icon">🔔</span><div><h2>Notices</h2><p>Official updates from LNJPIT Chapra &amp; BEU Patna</p></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <a href="https://www.lnjpitchapra.ac.in/category/notices/" target="_blank" rel="noopener noreferrer" class="notice-filter" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;font-weight:700;">🏛️ LNJPIT Official Portal ↗</a>
+        <a href="https://beu-bih.ac.in/notification" target="_blank" rel="noopener noreferrer" class="notice-filter" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;font-weight:700;">🎓 BEU Patna Notices ↗</a>
+      </div>
+      <div class="notes-search"><span>⌕</span><input type="search" id="noticeSearch" placeholder="Search LNJPIT &amp; BEU notices..." aria-label="Search notices"></div>
+      <div class="note-filters" role="group" aria-label="Filter notices"><button class="notice-filter active" type="button" data-notice-filter="all">All</button><button class="notice-filter" type="button" data-notice-filter="LNJPIT">🏛️ LNJPIT</button><button class="notice-filter" type="button" data-notice-filter="BEU">🎓 BEU</button><button class="notice-filter" type="button" data-notice-filter="Academic">Academic</button><button class="notice-filter" type="button" data-notice-filter="Exam">Exam</button><button class="notice-filter" type="button" data-notice-filter="General">General</button><button class="notice-filter" type="button" data-notice-filter="Hostel">Hostel</button></div>
       <div id="noticeList" class="note-list" style="margin-bottom:14px;" hidden></div>
       <div class="empty-state notice-empty" id="noticeEmpty"><span>♧</span><h3>No notices yet</h3><p>Official campus updates will appear here when they are available.</p></div>
     </section>
@@ -7120,7 +7124,7 @@ service cloud.firestore {
     if ('caches' in window) {
       caches.keys().then(keys => {
         keys.forEach(k => {
-          if (k.startsWith('lnjpit-connect-') && k !== 'lnjpit-connect-v25') {
+          if (k.startsWith('lnjpit-connect-') && k !== 'lnjpit-connect-v26') {
             caches.delete(k).catch(() => {});
           }
         });
@@ -7133,7 +7137,7 @@ service cloud.firestore {
           regs.forEach(r => r.unregister().catch(() => {}));
         }).catch(() => {});
       } else if (location.protocol === 'https:') {
-        navigator.serviceWorker.register('./sw.js?v=25').then(reg => {
+        navigator.serviceWorker.register('./sw.js?v=28').then(reg => {
           try { reg.update(); } catch (e) {}
         }).catch(() => { });
       }
@@ -7171,6 +7175,7 @@ service cloud.firestore {
     import { getAuth, setPersistence, browserLocalPersistence, signInAnonymously, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
     import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-functions.js";
     import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, query, where, orderBy, limit, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js";
+    import { getAI, getGenerativeModel, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-ai.js";
 
     const defaultFirebaseConfig = {
       apiKey: "AIzaSyD1VQ6LxMrKaMl0AuxEA9mRc1SpdDopck4",
@@ -7215,6 +7220,29 @@ service cloud.firestore {
     const functions = getFunctions(app, FUNCTIONS_REGION);
     const registerReminderDevice = httpsCallable(functions, "registerReminderDevice");
     let messaging = null;
+
+    // Firebase AI Logic (Gemini 2.5 Flash via GoogleAIBackend — Spark plan no-cost tier)
+    let geminiModel = null;
+    try {
+      const ai = getAI(app, { backend: new GoogleAIBackend() });
+      geminiModel = getGenerativeModel(ai, {
+        model: "gemini-2.5-flash",
+        systemInstruction:
+          "You are LNJPIT Assistant for Lok Nayak Jai Prakash Institute of Technology (LNJPIT), Chapra students. Reply helpfully and concisely in English or Hinglish matching the user's language. Use the provided live timetable and official 1st Semester (Group-A 2026-2030 & Group-B Revised 100105) syllabus context when answering timetable, syllabus, lab experiment, or exam-prep questions, and never invent college classes, rooms, course codes, or timings not present in the context."
+      });
+    } catch (aiInitErr) {
+      console.warn("[LNJPIT AI] Firebase AI Logic init skipped:", aiInitErr);
+    }
+
+    window.askLNJPITGemini = async function (userQuestion, contextText = "") {
+      if (!geminiModel) throw new Error("Firebase AI Logic model unavailable");
+      const prompt = contextText
+        ? `Live LNJPIT Student Timetable & Official Syllabus Context:\n${contextText}\n\nStudent Question: ${userQuestion}`
+        : String(userQuestion || "");
+      const result = await geminiModel.generateContent(prompt);
+      const response = result?.response;
+      return typeof response?.text === "function" ? response.text() : "";
+    };
     let serviceWorkerRegistration = null;
     let setupPromise = null;
     let authPromise = null;
@@ -7694,20 +7722,50 @@ service cloud.firestore {
       }
     }
 
-    // Live Campus Notices listener via Firebase Firestore ("notices" collection)
+    // Live Campus Notices listener (Firestore + Official LNJPIT Chapra & BEU Patna notices)
     let liveNotices = [];
     let activeNoticeCat = 'all';
     let seenNoticeIds = new Set();
     let initialNoticesLoaded = false;
 
+    function getAllMergedNotices() {
+      const officialItems = Array.isArray(window.LNJPIT_OFFICIAL_NOTICES?.items)
+        ? window.LNJPIT_OFFICIAL_NOTICES.items
+        : [];
+      return [...liveNotices, ...officialItems];
+    }
+
+    function renderHomeLatestNotices(allItems) {
+      const homeList = $('homeLatestNotices');
+      const badge = $('homeNoticeBadge');
+      if (badge && allItems.length) {
+        badge.textContent = `${allItems.length} Official Updates →`;
+      }
+      if (!homeList || !allItems.length) return;
+      const dotColors = { LNJPIT: '#10b981', BEU: '#3b82f6', Campus: '#f59e0b' };
+      homeList.innerHTML = allItems.slice(0, 4).map(item => {
+        const src = item.source || 'Campus';
+        const dot = dotColors[src] || '#f59e0b';
+        const safeTitle = String(item.title || 'Campus Notice').replace(/</g, '&lt;');
+        const safeCat = String(item.category || 'General').replace(/</g, '&lt;');
+        const safeDate = String(item.dateLabel || 'Recent').replace(/</g, '&lt;');
+        return `<div class="dash-notice-item" data-go="notices"><span class="dash-notice-dot" style="background:${dot}"></span><div><strong>${safeTitle}</strong><small>${src} · ${safeCat} · ${safeDate}</small></div><span style="opacity:.55">›</span></div>`;
+      }).join('');
+    }
+
     function renderLiveNotices() {
       const listEl = $('noticeList');
       const emptyEl = $('noticeEmpty');
+      const allNotices = getAllMergedNotices();
+      renderHomeLatestNotices(allNotices);
       if (!listEl || !emptyEl) return;
       const q = ($('noticeSearch')?.value || '').trim().toLowerCase();
-      const filtered = liveNotices.filter(item => {
-        const catMatch = activeNoticeCat === 'all' || (item.category || 'General').toLowerCase() === activeNoticeCat.toLowerCase();
-        const textMatch = !q || `${item.title || ''} ${item.body || ''} ${item.category || ''}`.toLowerCase().includes(q);
+      const filtered = allNotices.filter(item => {
+        const src = (item.source || 'Campus').toLowerCase();
+        const cat = (item.category || 'General').toLowerCase();
+        const active = activeNoticeCat.toLowerCase();
+        const catMatch = active === 'all' || cat === active || src === active;
+        const textMatch = !q || `${item.title || ''} ${item.body || ''} ${item.category || ''} ${item.source || ''}`.toLowerCase().includes(q);
         return catMatch && textMatch;
       });
 
@@ -7719,10 +7777,10 @@ service cloud.firestore {
         if (heading && message) {
           if (q || activeNoticeCat !== 'all') {
             heading.textContent = 'No matching notices';
-            message.textContent = 'There are no campus notices matching this filter right now.';
+            message.textContent = 'There are no LNJPIT or BEU notices matching this filter right now.';
           } else {
             heading.textContent = 'No notices yet';
-            message.textContent = 'Official campus updates added to Firebase Firestore (notices collection) appear here live.';
+            message.textContent = 'Official campus updates will appear here when they are available.';
           }
         }
         return;
@@ -7735,9 +7793,18 @@ service cloud.firestore {
         const safeBody = String(item.body || '').replace(/</g, '&lt;');
         const safeCat = String(item.category || 'General').replace(/</g, '&lt;');
         const safeDate = String(item.dateLabel || 'Just now').replace(/</g, '&lt;');
-        return `<div class="note-row" style="cursor:default;"><span class="note-file amber">🔔</span><span><strong>${safeTitle}</strong><small>${safeCat} · ${safeDate}${safeBody ? ' — ' + safeBody : ''}</small></span></div>`;
+        const src = String(item.source || 'Campus').replace(/</g, '&lt;');
+        const iconClass = src === 'BEU' ? 'blue' : (src === 'LNJPIT' ? 'green' : 'amber');
+        const iconGlyph = src === 'BEU' ? '🎓' : (src === 'LNJPIT' ? '🏛️' : '🔔');
+        const inner = `<span class="note-file ${iconClass}">${iconGlyph}</span><span><strong>${safeTitle}</strong><small>${src} · ${safeCat} · ${safeDate}${safeBody ? ' — ' + safeBody : ''}</small></span>${item.url ? '<span class="note-arrow">↗</span>' : ''}`;
+        if (item.url) {
+          const safeUrl = String(item.url).replace(/"/g, '&quot;');
+          return `<a class="note-row" href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:inherit;">${inner}</a>`;
+        }
+        return `<div class="note-row" style="cursor:default;">${inner}</div>`;
       }).join('');
     }
+    renderLiveNotices();
 
     try {
       const noticesQuery = query(collection(db, "notices"), orderBy("createdAt", "desc"), limit(25));
@@ -10920,20 +10987,23 @@ service cloud.firestore {
 
     <div class="la-messages" id="laMessages" role="log" aria-live="polite" aria-relevant="additions"></div>
 
-    <div class="la-suggestions" aria-label="Suggested timetable questions">
+    <div class="la-suggestions" aria-label="Suggested timetable and syllabus questions">
       <button type="button" class="la-chip" data-prompt="Today's Timetable">📅 Today's Timetable</button>
       <button type="button" class="la-chip" data-prompt="What is my next class?">⏭️ Next Class</button>
+      <button type="button" class="la-chip" data-prompt="Sem-1 Group-A Syllabus">📚 Sem-1 Syllabus</button>
       <button type="button" class="la-chip" data-prompt="Tomorrow's Schedule">📆 Tomorrow's Schedule</button>
       <button type="button" class="la-chip" data-focus-input="1">🔍 Find a Subject</button>
       <button type="button" class="la-chip" data-prompt="Show my complete weekly timetable">🗓️ Weekly Timetable</button>
     </div>
 
     <form class="la-input-wrap" id="laInputForm" autocomplete="off">
-      <input type="text" class="la-input" id="laInput" placeholder="Ask in English or Hinglish… (e.g. Aaj lab hai kya?)" aria-label="Ask LNJPIT Assistant">
+      <input type="text" class="la-input" id="laInput" placeholder="Ask timetable or Sem-1 syllabus… (e.g. 100105 Unit 2)" aria-label="Ask LNJPIT Assistant">
       <button type="submit" class="la-send-btn" id="laSendBtn" aria-label="Send message">➤</button>
     </form>
   </section>
 
+  <script src="./assets/official-notices.js"></script>
+  <script src="./assets/sem1-syllabus-kb.js" defer></script>
   <script src="./assets/lnjpit-assistant.js" defer></script>
 </body>
 
